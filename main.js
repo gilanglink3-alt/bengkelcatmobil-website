@@ -190,7 +190,7 @@
       fab.classList.toggle('open', open);
       if (fabBackdrop) fabBackdrop.classList.toggle('open', open);
       fabToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      fabToggle.setAttribute('aria-label', open ? 'Tutup pilihan kontak' : 'Hubungi kami lewat Telepon atau WhatsApp');
+      fabToggle.setAttribute('aria-label', open ? 'Tutup pilihan kontak' : 'Kontak dan media sosial');
       docEl.classList.toggle('fab-open', open);
       if (open) {
         closeNav();
