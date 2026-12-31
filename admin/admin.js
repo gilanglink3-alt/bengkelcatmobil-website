@@ -67,6 +67,18 @@
     confirmPassword: byId('confirmPassword'),
     passwordMsg: byId('passwordMsg'),
     passwordSaveBtn: byId('passwordSaveBtn'),
+
+    waPrimary: byId('waPrimary'),
+    waSecondary: byId('waSecondary'),
+    contactForm: byId('contactForm'),
+    contactSaveBtn: byId('contactSaveBtn'),
+    contactMsg: byId('contactMsg'),
+
+    confirmDialog: byId('confirmDialog'),
+    confirmTitle: byId('confirmTitle'),
+    confirmMsg: byId('confirmMsg'),
+    confirmCancelBtn: byId('confirmCancelBtn'),
+    confirmOkBtn: byId('confirmOkBtn'),
     priceDialog: byId('priceDialog'),
     priceForm: byId('priceForm'),
     priceDialogTitle: byId('priceDialogTitle'),
@@ -131,6 +143,7 @@
   function handleSession(session) {
     if (!session || !session.user) {
       state.user = null;
+      if (els.confirmDialog.open) els.confirmDialog.close('cancel');
       state.prices = [];
       state.gallery = [];
       if (els.priceDialog.open) els.priceDialog.close();
@@ -146,6 +159,7 @@
     els.accountEmail.textContent = email;
     els.authView.hidden = true;
     els.appView.hidden = false;
+    loadContact();
     loadAll();
   }
 
@@ -257,6 +271,111 @@
       toast(msg, true);
     });
   }
+
+  function contactMessage(text, ok) {
+    els.contactMsg.textContent = text;
+    els.contactMsg.classList.toggle('is-ok', !!ok);
+    els.contactMsg.hidden = false;
+  }
+
+  async function loadContact() {
+    var user = state.user;
+    els.contactForm.reset();
+    els.contactMsg.hidden = true;
+    els.waPrimary.disabled = els.waSecondary.disabled = els.contactSaveBtn.disabled = true;
+    try {
+      var res = await sb.from('site_settings').select('wa_primary,wa_secondary').eq('id', 1).single();
+      if (state.user !== user) return;
+      if (res.error) throw res.error;
+      els.waPrimary.value = res.data.wa_primary.replace(/^62/, '0');
+      els.waSecondary.value = res.data.wa_secondary.replace(/^62/, '0');
+      els.waPrimary.disabled = els.waSecondary.disabled = els.contactSaveBtn.disabled = false;
+    } catch (err) { contactMessage('Nomor belum bisa dimuat. Muat ulang halaman.'); }
+  }
+
+  els.contactForm.onsubmit = async function (event) {
+    event.preventDefault();
+    if (els.contactSaveBtn.disabled) return;
+    var numbers = [els.waPrimary, els.waSecondary].map(function (input) {
+      return input.value.replace(/[\s().-]/g, '').replace(/^(0|\+62)/, '62');
+    });
+    var bad = numbers.findIndex(function (n) { return !/^628\d{8,11}$/.test(n); });
+    if (bad !== -1) {
+      contactMessage('Masukkan nomor lengkap dengan awalan 08 atau +628.');
+      (bad ? els.waSecondary : els.waPrimary).focus();
+      return;
+    }
+    els.waPrimary.disabled = els.waSecondary.disabled = true;
+    setBusy(els.contactSaveBtn, true, 'Menyimpan…', 'Simpan nomor');
+    try {
+      var res = await sb.from('site_settings').update({wa_primary: numbers[0], wa_secondary: numbers[1], updated_at: new Date().toISOString()}).eq('id', 1).select('id').single();
+      if (res.error) throw res.error;
+      contactMessage('Nomor tersimpan. Muat ulang situs untuk melihat perubahan.', true);
+    } catch (err) { contactMessage('Nomor belum tersimpan. Coba lagi.'); }
+    finally {
+      els.waPrimary.disabled = els.waSecondary.disabled = false;
+      setBusy(els.contactSaveBtn, false, '', 'Simpan nomor');
+    }
+  };
+  els.contactForm.oninput = function () { els.contactMsg.hidden = true; };
+
+  function ask(title, message, action) {
+    var dialog = els.confirmDialog;
+    els.confirmTitle.textContent = title;
+    els.confirmMsg.textContent = message;
+    els.confirmOkBtn.textContent = action;
+    dialog.returnValue = '';
+    return new Promise(function (resolve) {
+      dialog.onclose = function () { resolve(dialog.returnValue === 'ok'); };
+      els.confirmCancelBtn.onclick = function () { dialog.close('cancel'); };
+      els.confirmOkBtn.onclick = function () { dialog.close('ok'); };
+      dialog.showModal();
+      els.confirmCancelBtn.focus();
+    });
+  }
+
+  var draftKey, initialPrice, draftFailed;
+  var fields = Array.from(els.priceForm.querySelectorAll('input:not([type=hidden]),textarea'));
+  function snapshot() {
+    var data = {};
+    fields.forEach(function (el) { data[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+    return JSON.stringify(data);
+  }
+  function openDraft(row) {
+    draftKey = 'abr:price:' + state.user.id + ':' + (row ? row.id : 'new');
+    initialPrice = snapshot();
+    draftFailed = false;
+    byId('draftBar').hidden = true;
+    try {
+      var draft = JSON.parse(localStorage.getItem(draftKey));
+      if (!draft) return;
+      fields.forEach(function (el) {
+        if (Object.prototype.hasOwnProperty.call(draft, el.id)) el[el.type === 'checkbox' ? 'checked' : 'value'] = draft[el.id];
+      });
+      byId('draftBar').hidden = false;
+      byId('draftStatus').textContent = 'Draf dipulihkan. Belum tayang.';
+    } catch (err) { draftFailed = true; }
+  }
+  function saveDraft() {
+    var value = snapshot();
+    var dirty = value !== initialPrice;
+    byId('draftBar').hidden = !dirty;
+    try {
+      if (dirty) localStorage.setItem(draftKey, value);
+      else localStorage.removeItem(draftKey);
+      draftFailed = false;
+      byId('draftStatus').textContent = 'Draf tersimpan di perangkat ini.';
+    } catch (err) {
+      draftFailed = dirty;
+      byId('draftStatus').textContent = 'Draf gagal disimpan. Jangan tutup form.';
+    }
+  }
+  els.priceForm.addEventListener('input', saveDraft);
+  byId('discardDraft').onclick = async function () {
+    if (state.savingPrice || !await ask('Buang draf?', 'Tulisan yang belum disimpan akan hilang. Harga di situs tetap sama.', 'Buang draf')) return;
+    try { localStorage.removeItem(draftKey); } catch (err) { /* Storage may be disabled. */ }
+    els.priceDialog.close();
+  };
 
   /* ---------- Prices ---------- */
 
@@ -373,8 +492,10 @@
       els.priceFeatured.checked = false;
       els.priceActive.checked = true;
     }
+    openDraft(row);
     updatePricePreview();
     els.priceDialog.showModal();
+    els.priceDialog.querySelector('.modal-body').scrollTop = 0;
     setTimeout(function () { els.priceTitle.focus(); }, 0);
   }
 
@@ -415,12 +536,14 @@
     };
 
     state.savingPrice = true;
+    els.priceForm.inert = true;
     setBusy(els.priceSaveBtn, true, 'Menyimpan…', 'Simpan');
     try {
       var res = editing
         ? await sb.from('site_prices').update(payload).eq('id', editing.id)
         : await sb.from('site_prices').insert(payload);
       if (res.error) throw res.error;
+      try { localStorage.removeItem(draftKey); } catch (err) { draftFailed = true; }
       els.priceDialog.close();
       toast(editing ? 'Harga berhasil diperbarui.' : 'Harga berhasil ditambahkan.');
       await loadAll();
@@ -428,12 +551,13 @@
       toast(friendlyError(err), true);
     } finally {
       state.savingPrice = false;
+      els.priceForm.inert = false;
       setBusy(els.priceSaveBtn, false, '', 'Simpan');
     }
   });
 
   async function deletePrice(row) {
-    if (!window.confirm('Hapus harga "' + row.title + '"? Perubahan langsung tampil di situs.')) return;
+    if (!await ask('Hapus harga?', '“' + row.title + '” akan dihapus dari situs.', 'Hapus harga')) return;
     try {
       var res = await sb.from('site_prices').delete().eq('id', row.id);
       if (res.error) throw res.error;
@@ -664,7 +788,7 @@
   });
 
   async function deleteGallery(row) {
-    if (!window.confirm('Hapus foto "' + (row.caption || 'ini') + '"? Foto akan hilang dari situs.')) return;
+    if (!await ask('Hapus foto?', '“' + (row.caption || 'Foto ini') + '” akan dihapus dari galeri.', 'Hapus foto')) return;
     try {
       var res = await sb.from('site_gallery').delete().eq('id', row.id);
       if (res.error) throw res.error;
@@ -720,13 +844,14 @@
   Array.prototype.slice.call(document.querySelectorAll('[data-close]')).forEach(function (btn) {
     btn.addEventListener('click', function () {
       var dialog = byId(btn.getAttribute('data-close'));
-      if (dialog && dialog.open) dialog.close();
+      if (dialog && dialog.open) closeEditor(dialog);
     });
   });
 
   [els.priceDialog, els.galleryDialog].forEach(function (dialog) {
-    dialog.addEventListener('click', function (e) {
-      if (e.target === dialog) dialog.close();
+    dialog.addEventListener('cancel', function (e) {
+      e.preventDefault();
+      closeEditor(dialog);
     });
   });
 
@@ -739,4 +864,17 @@
     state.editingGallery = null;
     state.galleryFile = null;
   });
+  async function closeEditor(dialog) {
+    if (state.savingPrice || state.savingGallery) return;
+    if (dialog === els.priceDialog && snapshot() !== initialPrice) {
+      saveDraft();
+      if (draftFailed) {
+        if (!await ask('Tutup tanpa menyimpan?', 'Browser tidak bisa menyimpan draf. Tulisanmu akan hilang.', 'Tutup saja')) return;
+      } else toast('Draf tersimpan. Buka lagi harga yang sama untuk melanjutkan.');
+    }
+    if (dialog === els.galleryDialog && (state.galleryFile || els.galleryCaption.value !== ((state.editingGallery || {}).caption || ''))) {
+      if (!await ask('Tutup galeri?', 'Perubahan foto dan keterangan belum disimpan.', 'Buang perubahan')) return;
+    }
+    dialog.close();
+  }
 })();

@@ -17,6 +17,16 @@
   --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
+#contactForm { max-width: 32rem; }
+#confirmDialog { max-width: min(26rem, 100%); overflow-y: auto; }
+.confirm-msg { margin: 0; overflow-wrap: anywhere; }
+#draftBar { display: flex; align-items: center; justify-content: space-between; gap: .6rem; color: var(--muted); font-size: .85rem; }
+#draftBar button { flex-shrink: 0; min-height: 44px; }
+@media(max-width: 540px) {
+  nav.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  nav.tabs .tab { min-height: 44px; padding: .65rem .3rem; }
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 

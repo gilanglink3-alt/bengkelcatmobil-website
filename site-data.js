@@ -130,14 +130,53 @@
     }
   }
 
+  function normalizeWa(value) {
+    var d = String(value || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.indexOf('0') === 0) d = '62' + d.slice(1);
+    if (d.indexOf('62') !== 0) d = '62' + d;
+    return d;
+  }
+
+  function formatWa(digits) {
+    var d = normalizeWa(digits);
+    if (!d) return '';
+    var local = '0' + d.slice(2);
+    if (local.length === 12 && local.startsWith('08777')) return local.replace(/(\d{5})(\d{3})(\d{4})/, '$1 $2 $3');
+    if (local.length === 11) return local.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3');
+    if (local.length === 13) return local.replace(/(\d{5})(\d{4})(\d{4})/, '$1 $2 $3');
+    return local.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
+  }
+
+  function applySettings(row) {
+    if (!row) return;
+    ['primary', 'secondary'].forEach(function (key) {
+      var digits = normalizeWa(row['wa_' + key]);
+      if (!digits) return;
+      var display = formatWa(digits);
+      var textEls = document.querySelectorAll('[data-wa-display="' + key + '"]');
+      for (var i = 0; i < textEls.length; i++) textEls[i].textContent = display;
+      var links = document.querySelectorAll('[data-wa-link="' + key + '"]');
+      for (var j = 0; j < links.length; j++) {
+        var msg = links[j].getAttribute('data-wa-text') || '';
+        links[j].href = 'https://wa.me/' + digits + (msg ? '?text=' + msg : '');
+      }
+      var tels = document.querySelectorAll('[data-wa-tel="' + key + '"]');
+      for (var t = 0; t < tels.length; t++) tels[t].href = 'tel:+' + digits;
+    });
+  }
+
   Promise.all([
     client.from('site_prices').select('*').eq('active', true)
       .order('sort_order', { ascending: true }).order('id', { ascending: true }),
     client.from('site_gallery').select('*').eq('active', true)
-      .order('sort_order', { ascending: true }).order('id', { ascending: true })
+      .order('sort_order', { ascending: true }).order('id', { ascending: true }),
+    client.from('site_settings').select('*').eq('id', 1).maybeSingle()
   ]).then(function (results) {
     var prices = results[0];
     var gallery = results[1];
+    var settings = results[2];
+    if (settings && !settings.error) applySettings(settings.data);
     if (!prices.error && prices.data) renderPrices(prices.data);
     if (!gallery.error && gallery.data) renderGallery(gallery.data);
   }).catch(function () {});
