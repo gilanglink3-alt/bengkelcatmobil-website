@@ -625,6 +625,53 @@
     }
   }
 
+  var picker = byId('categoryPicker');
+  var trigger = byId('categoryTrigger');
+  var options = byId('categoryOptions');
+  var categorySelect = els.galleryCategory;
+  function toggleCategories(open) {
+    options.hidden = !open;
+    trigger.setAttribute('aria-expanded', String(open));
+    trigger.textContent = categorySelect.selectedOptions[0]?.textContent || 'Pilih kategori';
+    Array.from(options.children).forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.value === categorySelect.value));
+    });
+    if (open) {
+      picker.scrollIntoView({block: 'nearest'});
+      (options.children[categorySelect.selectedIndex] || options.firstElementChild).focus();
+    }
+  }
+  Array.from(categorySelect.options).forEach(function (option) {
+    var button = make('button', '', option.textContent);
+    button.type = 'button';
+    button.value = option.value;
+    button.onclick = function () {
+      categorySelect.value = option.value;
+      toggleCategories(false);
+      trigger.focus();
+    };
+    options.appendChild(button);
+  });
+  trigger.onclick = function () { toggleCategories(options.hidden); };
+  picker.onkeydown = function (event) {
+    if (!['ArrowDown', 'ArrowUp', 'Escape'].includes(event.key)) return;
+    if (event.key === 'Escape' && options.hidden) return;
+    event.preventDefault();
+    if (event.key === 'Escape') {
+      toggleCategories(false);
+      trigger.focus();
+    } else if (options.hidden || event.target === trigger) toggleCategories(true);
+    else {
+      var next = event.key === 'ArrowDown' ? event.target.nextElementSibling : event.target.previousElementSibling;
+      if (next) next.focus();
+    }
+  };
+  ['click', 'focusin'].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      if (!options.hidden && !picker.contains(event.target)) toggleCategories(false);
+    });
+  });
+
   function openGalleryDialog(row) {
     var nextSort = nextSortOrder(state.gallery);
     state.editingGallery = row || null;
@@ -651,6 +698,7 @@
       showPreview('', false);
       els.galleryFileNote.textContent = 'JPG, PNG, WebP, atau AVIF. Maks. 5 MB.';
     }
+    toggleCategories(false);
     els.galleryDialog.showModal();
     setTimeout(function () { els.galleryCaption.focus(); }, 0);
   }
@@ -865,6 +913,11 @@
     state.galleryFile = null;
   });
   async function closeEditor(dialog) {
+    if (dialog === els.galleryDialog && !options.hidden) {
+      toggleCategories(false);
+      trigger.focus();
+      return;
+    }
     if (state.savingPrice || state.savingGallery) return;
     if (dialog === els.priceDialog && snapshot() !== initialPrice) {
       saveDraft();

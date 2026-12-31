@@ -226,8 +226,12 @@
       </div>
       <div class="form-grid">
         <div class="field field--full">
-          <label for="galleryCategory">Kategori</label>
-          <select id="galleryCategory">
+          <label id="categoryLabel" for="categoryTrigger">Kategori</label>
+          <div id="categoryPicker">
+            <button id="categoryTrigger" type="button" aria-labelledby="categoryLabel categoryTrigger" aria-expanded="false" aria-controls="categoryOptions"></button>
+            <div id="categoryOptions" hidden></div>
+          </div>
+          <select id="galleryCategory" hidden>
             <option value="cat">Pengecatan</option>
             <option value="before-after">Sebelum–Sesudah</option>
             <option value="body">Perbaikan Body</option>

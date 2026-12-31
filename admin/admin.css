@@ -18,6 +18,19 @@
 }
 
 #contactForm { max-width: 32rem; }
+#categoryPicker { background: #101012; border: 1px solid #817c75; border-radius: 5px; }
+#categoryPicker button {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 48px; padding: .65rem .85rem; cursor: pointer;
+  color: var(--text); background: transparent; font: inherit; text-align: left; border: 0;
+}
+#categoryTrigger::after { content: ''; width: .52rem; height: .52rem; border: solid var(--red-bright); border-width: 0 2px 2px 0; transform: rotate(45deg); margin-right: .25rem; }
+#categoryTrigger[aria-expanded=true]::after { transform: rotate(225deg); }
+#categoryOptions { max-height: min(19rem, 42dvh); overflow-y: auto; overscroll-behavior: contain; }
+#categoryOptions button { border-top: 1px solid var(--line); }
+#categoryOptions button[aria-pressed=true] { background: #351818; font-weight: 700; }
+#categoryOptions button[aria-pressed=true]::after { content: '✓'; color: var(--red-bright); }
+#categoryPicker button:focus-visible { outline: 2px solid var(--red-bright); outline-offset: -3px; }
 #confirmDialog { max-width: min(26rem, 100%); overflow-y: auto; }
 .confirm-msg { margin: 0; overflow-wrap: anywhere; }
 #draftBar { display: flex; align-items: center; justify-content: space-between; gap: .6rem; color: var(--muted); font-size: .85rem; }
